@@ -96,11 +96,21 @@ function ago(iso: string, now: Date): string {
 }
 
 /**
+ * Nothing moves for this long after the card loads. Embedded in a page (an <img> on
+ * github.com), the card's clock starts while the browser is still decoding its avatars
+ * and fonts and the page is still running its own scripts, so motion in that window
+ * drops frames and visibly hitches. Holding everything back lets the first paint
+ * finish before the entrance starts.
+ */
+const LEAD = 700;
+
+/**
  * Entrance animation: an inline delay for an element with one of the a-* classes
  * that toSvg defines. The markup holds each element's final state, so a viewer
  * that ignores animation, or one set to reduce motion, shows the static card.
  */
-const delay = (ms: number) => ` style="animation-delay:${Math.round(ms)}ms"`;
+const delay = (...ms: number[]) =>
+  ` style="animation-delay:${ms.map((m) => `${Math.round(LEAD + m)}ms`).join(",")}"`;
 
 export interface Rendered {
   width: number;
@@ -219,7 +229,7 @@ export function render(
     out.push(
       `<rect x="${cx}" y="${cy}" width="${cell}" height="${cell}" rx="2" fill="${t.levels[d.level]}" class="a-cell"` +
         // Two delays: the entrance, then a faint wave that sweeps the grid every 9s.
-        ` style="animation-delay:${200 + wk * 18}ms,${2400 + wk * 18}ms">` +
+        delay(200 + wk * 18, 2400 + wk * 18) + ">" +
         `<title>${d.count} on ${d.date}</title></rect>`,
     );
   });
@@ -297,7 +307,7 @@ export function render(
           `width="${(slot - 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${colour}" ` +
           // Left to right, with the peak hours landing a beat after their neighbours.
           // Then a dimming wave that sweeps the day every 12s, out of step with the calendar's.
-          `class="a-hour" style="animation-delay:${900 + h * 25 + (peakHours.has(h) ? 150 : 0)}ms,${3200 + h * 60}ms">` +
+          `class="a-hour"${delay(900 + h * 25 + (peakHours.has(h) ? 150 : 0), 3200 + h * 60)}>` +
           `<title>${n} at ${clock(h)}</title></rect>`,
       );
     });
@@ -395,7 +405,7 @@ export function render(
     out.push(
       `<rect x="${right}" y="${ry + 6}" width="${w.toFixed(1)}" height="2" fill="${t.accents[0]}" fill-opacity="0.7" class="a-repo"` +
         // The entrance, then each bar thickens in turn every 7s.
-        ` style="animation-delay:${1200 + i * 70}ms,${3600 + i * 120}ms"/>`,
+        delay(1200 + i * 70, 3600 + i * 120) + "/>",
     );
     ry += 26;
   });
@@ -667,11 +677,11 @@ ${classes}
   .a-y { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
   .a-hour { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards, wave 12s ease-in-out infinite; }
   .a-repo { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards, thicken 7s ease-in-out infinite; }
-  .a-shine { animation: shine 10s ease-in-out 3s infinite backwards; }
+  .a-shine { animation: shine 10s ease-in-out ${3000 + LEAD}ms infinite backwards; }
   @keyframes thicken { 0%, 8%, 100% { transform: scaleY(1); } 4% { transform: scaleY(2); } }
   @keyframes shine { from { transform: translateX(0); } 16%, to { transform: translateX(${COL + SHINE}px); } }
   .a-cell { transform-origin: center; animation: cell-in 400ms ease-out backwards, wave 9s ease-in-out infinite; }
-  .a-pulse { transform-origin: center; animation: pulse 2.4s ease-out 1.6s infinite backwards; }
+  .a-pulse { transform-origin: center; animation: pulse 2.4s ease-out ${1600 + LEAD}ms infinite backwards; }
   .a-pip { transform-origin: bottom; animation: pip 5s ease-in-out infinite backwards; }
   @keyframes pip { 0%, 8%, 100% { transform: scaleY(1); } 4% { transform: scaleY(1.45); } }
   @keyframes grow-x { from { transform: scaleX(0); } }
