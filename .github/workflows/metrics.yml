@@ -1,125 +1,36 @@
-name: Metrics
+name: Profile card
 on:
-  # Schedule updates (each hour)
-  schedule: [{cron: "0 */2 * * *"}]
-  # Lines below let you run workflow manually and on each commit (optional)
+  # Once a day, just after midnight Pacific (cron runs in UTC), so each render covers the full previous day.
+  schedule: [{ cron: "17 8 * * *" }]
   workflow_dispatch:
-  push: {branches: ["main"]}
+  push:
+    branches: [main]
+    paths: [src/**, package.json, pnpm-lock.yaml, .github/workflows/metrics.yml]
+
+permissions:
+  contents: write
+
 jobs:
-  github-metrics:
+  render:
     runs-on: ubuntu-latest
     steps:
-      # See action.yml for all options
-      - uses: stalomeow/metrics@projects-v2
-        with:
-          # Your GitHub token
-          token: ${{ secrets.METRICS_TOKEN }}
-          
-          # Options
-          user: megasanjay
-          template: classic
-          
-          # Base content
-          base: header, activity, community, repositories, metadata
-          base_indepth: yes
-          repositories: 70
-          repositories_affiliations: owner, collaborator, organization_member
-          repositories_forks: yes
-          
-          # Timezone used by metrics
-          config_timezone: America/Los_Angeles
-          
-          # Using twemojis instead of emojis
-          config_twemoji: yes
-          
-          # Render display width
-          config_display: large
-          
-          # Enable SVG CSS animations
-          config_animations: yes
-          
-          # Number of retries in case rendering fails
-          retries: 3
-          
-          # Time to wait (in seconds) before each retry
-          retries_delay: 300
-          
-          # Ensure SVG can be correctly parsed after generation
-          verify: yes
-          
-           # 🏆 Achievements
-          plugin_achievements: yes
-          # Maximum number of achievements events to display
-          plugin_achievements_limit: 10
-          # Display secrets achievements unlocked
-          plugin_achievements_secrets: yes
-          # Minimal rank to display
-          plugin_achievements_threshold: C
-          
-          # 📰 Recent activity
-          #plugin_activity: yes
-          # Filter events by age
-          #plugin_activity_days: 14
-          # Filter events by type
-          #plugin_activity_filter: all
-          # Maximum umber of activity events to display
-          #plugin_activity_limit: 5
-          # Number of activity events to load
-          #plugin_activity_load: 300
-          # Set events visibility
-          #plugin_activity_visibility: all
-          # Display events timestamps
-          #plugin_activity_timestamps: yes
-          
-          # ⏰ WakaTime
-          plugin_wakatime: yes
-          plugin_wakatime_token: ${{ secrets.WAKATIME_TOKEN }}
-          plugin_wakatime_days: 7
-          plugin_wakatime_user: megasanjay
-          
-          # 💡 Coding habits
-          plugin_habits: yes
-          # Filter used events to compute habits by age
-          plugin_habits_days: 14
-          # Display tidbits about your most active hours/days, indents used (spaces/tabs), etc
-          plugin_habits_facts: yes
-          # Number of events to use to computes habits
-          plugin_habits_from: 200
-          
-          # 💝 GitHub Sponsorships
-          plugin_sponsorships: yes
-          
-          # 📅 Isometric commit calendar
-          #plugin_isocalendar: yes
-          # Set time window shown by isometric calendar
-          #plugin_isocalendar_duration: half-year
-          
-          # 🈷️ Most used languages
-          plugin_languages: yes
-          plugin_languages_colors: github
-          # Number of languages to display
-          plugin_languages_limit: 0
-          # Filter events by age (for recently used languages statistics)
-          plugin_languages_recent_days: 30
-          # Number of activity events to load (for recently used languages statistics)
-          plugin_languages_recent_load: 500
-          # Sections to display
-          plugin_languages_sections: most-used
-          # Minimum threshold (in percentage) to reach for languages to be displayed
-          plugin_languages_threshold: 0%
-          # Additionally display total bytes size and percentage
-          # plugin_languages_details: bytes-size, percentage
-          # Get indepth stats (see documentation before enabling)
-          # plugin_languages_indepth: yes                                 
-          
-          # 👨‍💻 Lines of code changed
-          plugin_lines: yes
-          
-          # 🧮 Repositories traffic
-          plugin_traffic: yes
-        
-         # 🙋 Introduction
-          plugin_introduction: yes
-          # Display introduction section title
-          plugin_introduction_title: yes
-        
+      - uses: actions/checkout@v4
+      # Installs node and pnpm at the versions pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Render
+        env:
+          # Personal token with read:user and repo scopes, so private contributions are counted.
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          # Optional: the WakaTime section is left out if this is missing or the API fails.
+          WAKATIME_TOKEN: ${{ secrets.WAKATIME_TOKEN }}
+        run: pnpm render ${{ github.repository_owner }}
+      - name: Commit if changed
+        run: |
+          git add profile-light.svg profile-dark.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update profile card [skip ci]"
+          git push

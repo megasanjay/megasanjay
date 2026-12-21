@@ -1,0 +1,107 @@
+/**
+ * Render profile-light.svg and profile-dark.svg.
+ *
+ *   METRICS_TOKEN=... [WAKATIME_TOKEN=...] pnpm render megasanjay
+ *   pnpm render --sample data.json      # from saved data, no API calls
+ *   pnpm render megasanjay --save data.json
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { Fonts } from "./fonts.ts";
+import { fetchCard } from "./github.ts";
+import { fetchWakaTime } from "./wakatime.ts";
+import { fetchHabits } from "./habits.ts";
+import { fetchSponsorships } from "./sponsors.ts";
+import { fetchAchievements } from "./achievements.ts";
+import { fetchStarred } from "./starred.ts";
+import { fetchFollowers } from "./followers.ts";
+import { fetchActivity } from "./activity.ts";
+import { render, toSvg, type Theme } from "./render.ts";
+import type { CardData } from "./types.ts";
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    sample: { type: "string" },
+    save: { type: "string" },
+    out: { type: "string", default: "." },
+  },
+});
+
+const started = performance.now();
+const secs = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)}s`;
+
+/** Run one fetch, logging when it starts, how long it took and what came back. */
+async function step<T>(label: string, work: Promise<T>, summary: (value: NonNullable<T>) => string): Promise<T> {
+  const t0 = performance.now();
+  console.log(`  ... ${label}`);
+  try {
+    const value = await work;
+    console.log(
+      value == null
+        ? `  --  ${label}: nothing returned, section left off (${secs(t0)})`
+        : `  ok  ${label}: ${summary(value)} (${secs(t0)})`,
+    );
+    return value;
+  } catch (err) {
+    console.error(`  !!  ${label} failed after ${secs(t0)}: ${(err as Error).message}`);
+    throw err;
+  }
+}
+
+async function load(): Promise<CardData> {
+  if (values.sample) {
+    console.log(`Loading saved data from ${values.sample}`);
+    return JSON.parse(readFileSync(values.sample, "utf8")) as CardData;
+  }
+  const login = positionals[0] ?? process.env.GITHUB_REPOSITORY_OWNER;
+  const token = process.env.METRICS_TOKEN;
+  if (!login || !token) {
+    console.error("usage: METRICS_TOKEN=... [WAKATIME_TOKEN=...] pnpm render <login>");
+    process.exit(1);
+  }
+  console.log(`Fetching data for ${login}`);
+  if (!process.env.WAKATIME_TOKEN) console.log("  (no WAKATIME_TOKEN, WakaTime will be skipped)");
+  const [card, wakatime, habits, sponsorships, achievements, starred, followerList, activity] = await Promise.all([
+    step("profile and contributions", fetchCard(token, login), (c) =>
+      `${c.yearTotal} contributions this year, ${c.totals.commits} commits all time, ` +
+      `${Object.keys(c.languages).length} languages, ${c.topRepos.length} top repositories`),
+    step("WakaTime", fetchWakaTime(process.env.WAKATIME_TOKEN), (w) =>
+      `${Math.round(w.totalSeconds / 3600)}h this week, ${w.languages.length} languages`),
+    step("work hours", fetchHabits(token, login), (h) => `${h.events} events`),
+    step("sponsorships", fetchSponsorships(token, login), (s) =>
+      `${s.count} sponsored, ${s.sponsees.length} public`),
+    step("achievement counts", fetchAchievements(token, login), (a) =>
+      `${a.publicRepos} public repositories, ${a.commits?.total ?? "no"} public commits checked`),
+    step("recently starred", fetchStarred(token, login), (r) => r.map((x) => x.name).join(", ")),
+    step("followers", fetchFollowers(token, login), (f) =>
+      `${f.length} avatars, ${f.filter((x) => !x.avatar).length} failed to download`),
+    step("recent activity", fetchActivity(token, login), (a) => `${a.length} items`),
+  ]);
+  console.log(`Fetched everything in ${secs(started)}`);
+  const data = { ...card, wakatime, habits, sponsorships, achievements, starred, followerList, activity };
+  if (values.save) {
+    writeFileSync(values.save, JSON.stringify(data, null, 2));
+    console.log(`Saved data to ${values.save}`);
+  }
+  return data;
+}
+
+const data = await load();
+const fonts = new Fonts();
+const now = new Date();
+const themes: Theme[] = ["light", "dark"];
+
+// Lay out both themes first so the font subsets cover every character drawn.
+console.log("Laying out the card");
+const rendered = themes.map((theme) => [theme, render(data, theme, fonts, now)] as const);
+console.log("Subsetting fonts");
+const fontFaces = await fonts.fontFaces();
+
+for (const [theme, r] of rendered) {
+  const file = `${values.out}/profile-${theme}.svg`;
+  const svg = toSvg(r, theme, fontFaces, `GitHub activity for ${data.login}`);
+  writeFileSync(file, svg);
+  console.log(`Wrote ${file} (${r.width}x${r.height}, ${Math.round(Buffer.byteLength(svg) / 1024)} KB)`);
+}
+console.log(`Done in ${secs(started)}`);

@@ -1,0 +1,22 @@
+{
+  "name": "profile-card",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node src/index.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@octokit/graphql": "9.0.6",
+    "fontkit": "3.1.1",
+    "linguist-languages": "^9.6.0",
+    "subset-font": "2.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}
