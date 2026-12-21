@@ -134,11 +134,23 @@ export async function fetchAchievements(token: string, login: string): Promise<A
 async function commitWords(token: string, login: string): Promise<AchievementCounts["commits"]> {
   const count = async (word?: string) => {
     const q = encodeURIComponent(`author:${login}${word ? ` ${word}` : ""}`);
-    const res = await fetch(`https://api.github.com/search/commits?q=${q}&per_page=1`, {
-      headers: { authorization: `bearer ${token}`, accept: "application/vnd.github+json" },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const url = `https://api.github.com/search/commits?q=${q}&per_page=1`;
+    const get = () =>
+      fetch(url, {
+        headers: { authorization: `bearer ${token}`, accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(30_000),
+      });
+    let res = await get();
+    // Search 403s are usually rate limits: GitHub says how long to wait, so wait once (up to a minute).
+    const wait = rateLimitWait(res);
+    if (wait !== null && wait <= 60_000) {
+      await new Promise((r) => setTimeout(r, wait));
+      res = await get();
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      throw new Error(`HTTP ${res.status}${body.message ? `: ${body.message}` : ""}`);
+    }
     return ((await res.json()) as { total_count: number }).total_count;
   };
   try {
@@ -152,6 +164,18 @@ async function commitWords(token: string, login: string): Promise<AchievementCou
     console.warn(`Achievements: commit search failed (${(err as Error).message})`);
     return null;
   }
+}
+
+/** Milliseconds GitHub asks us to wait before retrying, or null if this isn't a rate limit. */
+function rateLimitWait(res: Response): number | null {
+  if (res.status !== 403 && res.status !== 429) return null;
+  const retryAfter = res.headers.get("retry-after");
+  if (retryAfter) return Number(retryAfter) * 1000;
+  if (res.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = Number(res.headers.get("x-ratelimit-reset")) * 1000;
+    return Math.max(0, reset - Date.now()) + 1000;
+  }
+  return null;
 }
 
 /** 163291 → "163k", 85465 → "85.5k" */

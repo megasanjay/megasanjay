@@ -51,10 +51,11 @@ When the token expires, the workflow fails. To fix it, create a new token and up
 
 In your profile repository, open **Settings → Secrets and variables → Actions** and select **New repository secret**.
 
-| Name             | Value                                                          | Required                                                                                    |
-| ---------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `METRICS_TOKEN`  | The token from step 2                                          | Yes                                                                                         |
-| `WAKATIME_TOKEN` | Your [WakaTime API key](https://wakatime.com/settings/api-key) | No. Without it, the card shows the hours you push and review code instead of WakaTime time. |
+| Name            | Value                 | Required |
+| --------------- | --------------------- | -------- |
+| `METRICS_TOKEN` | The token from step 2 | Yes      |
+
+To show your editor time from WakaTime, open your [WakaTime profile settings](https://wakatime.com/settings/profile), make your stats public, and set the public stats range to **Last 7 days**. No WakaTime key is needed. The card reads the public stats of the user with your GitHub username; if your WakaTime username is different, add it as a repository variable named `WAKATIME_USER` (under **Variables** on the same page). Without public stats, the card shows the hours you push and review code instead.
 
 ### 4. Show the card in your README
 
@@ -98,7 +99,7 @@ pnpm install
 METRICS_TOKEN=ghp_... pnpm render your-username
 ```
 
-This writes `profile-light.svg` and `profile-dark.svg` to the current folder. Open them in a browser to check them. Add `WAKATIME_TOKEN=...` before the command to include WakaTime.
+This writes `profile-light.svg` and `profile-dark.svg` to the current folder. Open them in a browser to check them. Add `WAKATIME_USER=your-wakatime-username` before the command to include WakaTime.
 
 When you change the layout or colours, you don't need to call the API each time. Save the data once, then draw the card from the saved file:
 

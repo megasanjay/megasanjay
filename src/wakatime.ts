@@ -16,19 +16,22 @@ interface StatsResponse {
 }
 
 /**
- * Last 7 days from WakaTime, or null if there is no key or the API has nothing to give.
+ * Last 7 days from the user's public WakaTime stats, or null if there's no username or the
+ * API has nothing to give. WakaTime API keys now work only in its editor plugins, so this
+ * reads the public profile instead: the profile's public stats range must be "Last 7 days".
  * The card is still rendered without it, so failures are logged rather than thrown.
  */
-export async function fetchWakaTime(apiKey: string | undefined): Promise<WakaTimeWeek | null> {
-  if (!apiKey) return null;
+export async function fetchWakaTime(user: string | undefined): Promise<WakaTimeWeek | null> {
+  if (!user) return null;
   try {
-    // /users/current works with the key whether or not the profile's stats are public.
-    const res = await fetch("https://wakatime.com/api/v1/users/current/stats/last_7_days", {
-      headers: { authorization: `Basic ${Buffer.from(apiKey).toString("base64")}` },
-      signal: AbortSignal.timeout(30_000),
-    });
+    const res = await fetch(
+      `https://wakatime.com/api/v1/users/${encodeURIComponent(user)}/stats/last_7_days`,
+      { signal: AbortSignal.timeout(30_000) },
+    );
     if (!res.ok) {
-      console.warn(`WakaTime: HTTP ${res.status}, leaving it off the card`);
+      // The body says why (stats not public, wrong public range, unknown user, ...).
+      const reason = (await res.text().catch(() => "")).slice(0, 200);
+      console.warn(`WakaTime: HTTP ${res.status}${reason ? ` (${reason})` : ""}, leaving it off the card`);
       return null;
     }
     const { data } = (await res.json()) as StatsResponse;

@@ -1,7 +1,7 @@
 /**
  * Render profile-light.svg and profile-dark.svg.
  *
- *   METRICS_TOKEN=... [WAKATIME_TOKEN=...] pnpm render megasanjay
+ *   METRICS_TOKEN=... [WAKATIME_USER=...] pnpm render megasanjay
  *   pnpm render --sample data.json      # from saved data, no API calls
  *   pnpm render megasanjay --save data.json
  */
@@ -57,16 +57,16 @@ async function load(): Promise<CardData> {
   const login = positionals[0] ?? process.env.GITHUB_REPOSITORY_OWNER;
   const token = process.env.METRICS_TOKEN;
   if (!login || !token) {
-    console.error("usage: METRICS_TOKEN=... [WAKATIME_TOKEN=...] pnpm render <login>");
+    console.error("usage: METRICS_TOKEN=... [WAKATIME_USER=...] pnpm render <login>");
     process.exit(1);
   }
   console.log(`Fetching data for ${login}`);
-  if (!process.env.WAKATIME_TOKEN) console.log("  (no WAKATIME_TOKEN, WakaTime will be skipped)");
+  if (!process.env.WAKATIME_USER) console.log("  (no WAKATIME_USER, WakaTime will be skipped)");
   const [card, wakatime, habits, sponsorships, achievements, starred, stargazers, followerList, activity] = await Promise.all([
     step("profile and contributions", fetchCard(token, login), (c) =>
       `${c.yearTotal} contributions this year, ${c.totals.commits} commits all time, ` +
       `${Object.keys(c.languages).length} languages, ${c.topRepos.length} top repositories`),
-    step("WakaTime", fetchWakaTime(process.env.WAKATIME_TOKEN), (w) =>
+    step("WakaTime", fetchWakaTime(process.env.WAKATIME_USER), (w) =>
       `${Math.round(w.totalSeconds / 3600)}h this week, ${w.languages.length} languages`),
     step("work hours", fetchHabits(token, login), (h) => `${h.events} events`),
     step("sponsorships", fetchSponsorships(token, login), (s) =>

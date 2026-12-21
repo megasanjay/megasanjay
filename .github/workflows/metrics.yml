@@ -23,8 +23,9 @@ jobs:
         env:
           # Personal token with read:user and repo scopes, so private contributions are counted.
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          # Optional: the WakaTime section is left out if this is missing or the API fails.
-          WAKATIME_TOKEN: ${{ secrets.WAKATIME_TOKEN }}
+          # WakaTime username whose public stats (range "Last 7 days") are shown; defaults to the
+          # GitHub username. The section is left out if the stats aren't public or the API fails.
+          WAKATIME_USER: ${{ vars.WAKATIME_USER || github.repository_owner }}
         run: pnpm render ${{ github.repository_owner }}
       - name: Commit if changed
         run: |
