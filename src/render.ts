@@ -226,10 +226,14 @@ export function render(
       );
       lastLabelX = cx;
     }
+    // Two delays on active days: the entrance, then a wave in which each coloured dot swells
+    // on its own, a step behind the dot to its left and above it, so it ripples diagonally
+    // across the grid every 9s. Empty days only get the entrance.
+    const anim = d.level > 0
+      ? ` class="a-cell a-wave"${delay(200 + wk * 18, 2400 + wk * 18 + dow * 60)}`
+      : ` class="a-cell"${delay(200 + wk * 18)}`;
     out.push(
-      `<rect x="${cx}" y="${cy}" width="${cell}" height="${cell}" rx="2" fill="${t.levels[d.level]}" class="a-cell"` +
-        // Two delays: the entrance, then a faint wave that sweeps the grid every 9s.
-        delay(200 + wk * 18, 2400 + wk * 18) + ">" +
+      `<rect x="${cx}" y="${cy}" width="${cell}" height="${cell}" rx="2" fill="${t.levels[d.level]}"${anim}>` +
         `<title>${d.count} on ${d.date}</title></rect>`,
     );
   });
@@ -306,8 +310,11 @@ export function render(
         `<rect x="${(PAD + h * slot + 2).toFixed(1)}" y="${(chartTop + chartH - bh).toFixed(1)}" ` +
           `width="${(slot - 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${colour}" ` +
           // Left to right, with the peak hours landing a beat after their neighbours.
-          // Then a dimming wave that sweeps the day every 12s, out of step with the calendar's.
-          `class="a-hour"${delay(900 + h * 25 + (peakHours.has(h) ? 150 : 0), 3200 + h * 60)}>` +
+          // Then, for hours with any work, a ripple in which each bar stretches up from its
+          // base in turn, every 12s, out of step with the calendar's. Empty hours stay still.
+          (n
+            ? `class="a-hour a-stretch"${delay(900 + h * 25 + (peakHours.has(h) ? 150 : 0), 3200 + h * 60)}>`
+            : `class="a-hour"${delay(900 + h * 25)}>`) +
           `<title>${n} at ${clock(h)}</title></rect>`,
       );
     });
@@ -675,19 +682,22 @@ ${classes}
   .a-x, .a-y, .a-hour, .a-repo, .a-shine, .a-cell, .a-pulse, .a-pip { transform-box: fill-box; }
   .a-x { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
   .a-y { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-  .a-hour { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards, wave 12s ease-in-out infinite; }
+  .a-hour { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .a-stretch { animation: grow-y 600ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards, stretch 12s ease-in-out infinite; }
+  @keyframes stretch { 0%, 6%, 100% { transform: scaleY(1); } 3% { transform: scaleY(1.2); } }
   .a-repo { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards, thicken 7s ease-in-out infinite; }
   .a-shine { animation: shine 10s ease-in-out ${3000 + LEAD}ms infinite backwards; }
   @keyframes thicken { 0%, 8%, 100% { transform: scaleY(1); } 4% { transform: scaleY(2); } }
   @keyframes shine { from { transform: translateX(0); } 16%, to { transform: translateX(${COL + SHINE}px); } }
-  .a-cell { transform-origin: center; animation: cell-in 400ms ease-out backwards, wave 9s ease-in-out infinite; }
+  .a-cell { transform-origin: center; animation: cell-in 400ms ease-out backwards; }
+  .a-wave { animation: cell-in 400ms ease-out backwards, bob 9s ease-in-out infinite; }
+  @keyframes bob { 0%, 6%, 100% { transform: scale(1); } 3% { transform: scale(1.25); } }
   .a-pulse { transform-origin: center; animation: pulse 2.4s ease-out ${1600 + LEAD}ms infinite backwards; }
   .a-pip { transform-origin: bottom; animation: pip 5s ease-in-out infinite backwards; }
   @keyframes pip { 0%, 8%, 100% { transform: scaleY(1); } 4% { transform: scaleY(1.45); } }
   @keyframes grow-x { from { transform: scaleX(0); } }
   @keyframes grow-y { from { transform: scaleY(0); } }
   @keyframes cell-in { from { opacity: 0; transform: scale(0.4); } }
-  @keyframes wave { 0%, 10%, 100% { opacity: 1; } 5% { opacity: 0.55; } }
   @keyframes pulse { from { opacity: 0.9; transform: scale(1); } 70%, to { opacity: 0; transform: scale(2.4); } }
 }
 </style>

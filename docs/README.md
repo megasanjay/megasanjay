@@ -101,7 +101,9 @@ METRICS_TOKEN=ghp_... pnpm render your-username
 
 This writes `profile-light.svg` and `profile-dark.svg` to the current folder. Open them in a browser to check them. Add `WAKATIME_USER=your-wakatime-username` before the command to include WakaTime.
 
-When you change the layout or colours, you don't need to call the API each time. Save the data once, then draw the card from the saved file:
+When you run it on your own machine, the fetched data is cached in `.cache/` for 6 hours. Running it again in that time draws the card from the cache without calling the APIs, so you can work on the layout or colours quickly. Add `--fresh` to fetch new data anyway. The cache isn't used in CI.
+
+To keep a copy of the data for longer, save it to a file and draw the card from that file:
 
 ```sh
 METRICS_TOKEN=ghp_... pnpm render your-username --save data.json

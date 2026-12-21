@@ -4,8 +4,11 @@
  *   METRICS_TOKEN=... [WAKATIME_USER=...] pnpm render megasanjay
  *   pnpm render --sample data.json      # from saved data, no API calls
  *   pnpm render megasanjay --save data.json
+ *
+ * Outside CI, fetched data is cached in .cache/ for CACHE_HOURS, so re-rendering while
+ * working on the layout doesn't hit the APIs again. Pass --fresh to ignore the cache.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { Fonts } from "./fonts.ts";
 import { fetchCard } from "./github.ts";
@@ -25,8 +28,14 @@ const { values, positionals } = parseArgs({
     sample: { type: "string" },
     save: { type: "string" },
     out: { type: "string", default: "." },
+    fresh: { type: "boolean", default: false },
   },
 });
+
+/** How long a local cache of fetched data stays good. */
+const CACHE_HOURS = 6;
+const CACHE_DIR = ".cache";
+const useCache = !process.env.CI;
 
 const started = performance.now();
 const secs = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)}s`;
@@ -55,6 +64,15 @@ async function load(): Promise<CardData> {
     return JSON.parse(readFileSync(values.sample, "utf8")) as CardData;
   }
   const login = positionals[0] ?? process.env.GITHUB_REPOSITORY_OWNER;
+  const cacheFile = login && `${CACHE_DIR}/${login}.data.json`;
+  if (useCache && cacheFile && !values.fresh && existsSync(cacheFile)) {
+    const ageHours = (Date.now() - statSync(cacheFile).mtimeMs) / 3_600_000;
+    if (ageHours < CACHE_HOURS) {
+      console.log(`Using cached data from ${cacheFile} (${ageHours.toFixed(1)}h old, --fresh to refetch)`);
+      return JSON.parse(readFileSync(cacheFile, "utf8")) as CardData;
+    }
+    console.log(`Cache ${cacheFile} is ${ageHours.toFixed(1)}h old, refetching`);
+  }
   const token = process.env.METRICS_TOKEN;
   if (!login || !token) {
     console.error("usage: METRICS_TOKEN=... [WAKATIME_USER=...] pnpm render <login>");
@@ -85,6 +103,11 @@ async function load(): Promise<CardData> {
   if (values.save) {
     writeFileSync(values.save, JSON.stringify(data, null, 2));
     console.log(`Saved data to ${values.save}`);
+  }
+  if (useCache) {
+    mkdirSync(CACHE_DIR, { recursive: true });
+    writeFileSync(cacheFile!, JSON.stringify(data));
+    console.log(`Cached data in ${cacheFile}`);
   }
   return data;
 }
