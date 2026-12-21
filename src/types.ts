@@ -10,10 +10,7 @@ export interface Day {
 export interface CardData {
   name: string;
   login: string;
-  bio: string;
   createdAt: string;
-  /** Profile picture as a data: URI, since SVGs shown via <img> can't load external images. */
-  avatar?: string | null;
   followers?: number;
   /** Smaller numbers shown on one line under the headline figures. */
   extras?: { issueComments: number; stars: number; organizations: number };
@@ -32,6 +29,8 @@ export interface CardData {
   achievements?: AchievementCounts | null;
   /** Most recently starred public repositories. */
   starred?: StarredRepo[] | null;
+  /** The latest stars on the user's own public repositories. */
+  stargazers?: Stargazer[] | null;
   /** Followers' avatars, most recent first. */
   followerList?: Follower[] | null;
   /** Latest public activity, newest first. */
@@ -57,6 +56,15 @@ export interface StarredRepo {
   language: string | null;
   /** SPDX id, e.g. MIT. */
   license: string | null;
+}
+
+export interface Stargazer {
+  login: string;
+  /** Data: URI, like the other avatars. */
+  avatar: string | null;
+  /** The repository's name, without the owner. */
+  repo: string;
+  starredAt: string;
 }
 
 export interface Follower {

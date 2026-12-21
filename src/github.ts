@@ -13,9 +13,7 @@ interface ProfileResponse {
   user: {
     name: string | null;
     login: string;
-    bio: string | null;
     createdAt: string;
-    avatarUrl: string;
     followers: { totalCount: number };
     issueComments: { totalCount: number };
     organizations: { totalCount: number };
@@ -63,8 +61,7 @@ export async function fetchCard(token: string, login: string): Promise<CardData>
   const { user } = await gql<ProfileResponse>(
     `query ($login: String!) {
       user(login: $login) {
-        name login bio createdAt
-        avatarUrl(size: 112)
+        name login createdAt
         followers { totalCount }
         issueComments { totalCount }
         organizations { totalCount }
@@ -153,9 +150,7 @@ export async function fetchCard(token: string, login: string): Promise<CardData>
   return {
     name: user.name || user.login,
     login: user.login,
-    bio: user.bio ?? "",
     createdAt: user.createdAt,
-    avatar: await fetchAvatar(user.avatarUrl),
     followers: user.followers.totalCount,
     extras: {
       issueComments: user.issueComments.totalCount,

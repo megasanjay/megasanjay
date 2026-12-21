@@ -139,43 +139,8 @@ export function render(
   const fit = (style: Style, s: string, max: number) =>
     fonts.fit(STYLES[style].face, s, STYLES[style].size, max);
 
-  // Header -----------------------------------------------------------------
-  let y = 58;
-  const avatarSize = 56;
-  // The avatar sits to the left of the name and bio; without one the text starts at the margin.
-  const hx = data.avatar ? PAD + avatarSize + 16 : PAD;
-  if (data.avatar) {
-    const cx = PAD + avatarSize / 2;
-    const cy = 30 + avatarSize / 2;
-    out.push(
-      `<clipPath id="avatar-${theme}"><circle cx="${cx}" cy="${cy}" r="${avatarSize / 2}"/></clipPath>`,
-      `<image href="${data.avatar}" x="${PAD}" y="30" width="${avatarSize}" height="${avatarSize}" clip-path="url(#avatar-${theme})"/>`,
-      `<circle cx="${cx}" cy="${cy}" r="${avatarSize / 2 - 0.5}" fill="none" stroke="${t.rule}"/>`,
-    );
-  }
-  const metaParts = [
-    `@${data.login}`,
-    `on GitHub since ${data.createdAt.slice(0, 4)}`,
-  ];
-  if (data.followers) metaParts.push(`${fmt(data.followers)} followers`);
-  const meta = metaParts.join("  \u00b7  ");
-  text(
-    hx,
-    y,
-    fit("name", data.name, W - PAD - hx - measure("meta", meta) - 24),
-    "name",
-  );
-  text(W - PAD, y, meta, "meta", "end");
-  y += 26;
-  const bioLines = fonts
-    .wrap("body", data.bio, STYLES.bio.size, W - PAD - hx)
-    .slice(0, 2);
-  for (const line of bioLines) {
-    text(hx, y, line, "bio");
-    y += 19;
-  }
-  y = Math.max(y + 8, data.avatar ? 30 + avatarSize + 18 : 0);
-  rule(y);
+  // No header: the name, avatar, bio and follower count are already on the profile page.
+  let y = PAD - 4;
 
   // Headline figures -------------------------------------------------------
   const figures: [number, string][] = [
@@ -509,6 +474,42 @@ export function render(
       y += 6;
     }
     y += 20;
+    rule(y);
+  }
+
+  // Stars on the user's own repositories -------------------------------------
+  const gazers = data.stargazers;
+  if (gazers?.length) {
+    y += 32;
+    text(PAD, y, "New stars on my repositories", "heading");
+    text(W - PAD, y, "newest first", "meta", "end");
+    const size = 20;
+    y += 10;
+    gazers.forEach((g, i) => {
+      y += 28;
+      const when = ago(g.starredAt, now);
+      text(W - PAD, y, when, "meta", "end");
+      const cy = y - 4.5;
+      if (g.avatar) {
+        const id = `sg-${theme}-${i}`;
+        out.push(
+          `<clipPath id="${id}"><circle cx="${PAD + size / 2}" cy="${cy}" r="${size / 2}"/></clipPath>`,
+          `<image href="${g.avatar}" x="${PAD}" y="${cy - size / 2}" width="${size}" height="${size}" clip-path="url(#${id})"/>`,
+        );
+      } else {
+        out.push(`<circle cx="${PAD + size / 2}" cy="${cy}" r="${size / 2}" fill="${t.rule}"/>`);
+      }
+      // "someone  starred  repo", with the repository cut short if the line runs long.
+      let x = PAD + size + 10;
+      const room = W - PAD - measure("meta", when) - 24;
+      const who = fit("title", g.login, (room - x) / 2);
+      text(x, y, who, "title");
+      x += measure("title", who) + 6;
+      text(x, y, "starred", "meta");
+      x += measure("meta", "starred") + 6;
+      text(x, y, fit("title", g.repo, room - x), "title");
+    });
+    y += 26;
     rule(y);
   }
 

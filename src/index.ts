@@ -13,7 +13,7 @@ import { fetchWakaTime } from "./wakatime.ts";
 import { fetchHabits } from "./habits.ts";
 import { fetchSponsorships } from "./sponsors.ts";
 import { fetchAchievements } from "./achievements.ts";
-import { fetchStarred } from "./starred.ts";
+import { fetchStargazers, fetchStarred } from "./starred.ts";
 import { fetchFollowers } from "./followers.ts";
 import { fetchActivity } from "./activity.ts";
 import { render, toSvg, type Theme } from "./render.ts";
@@ -62,7 +62,7 @@ async function load(): Promise<CardData> {
   }
   console.log(`Fetching data for ${login}`);
   if (!process.env.WAKATIME_TOKEN) console.log("  (no WAKATIME_TOKEN, WakaTime will be skipped)");
-  const [card, wakatime, habits, sponsorships, achievements, starred, followerList, activity] = await Promise.all([
+  const [card, wakatime, habits, sponsorships, achievements, starred, stargazers, followerList, activity] = await Promise.all([
     step("profile and contributions", fetchCard(token, login), (c) =>
       `${c.yearTotal} contributions this year, ${c.totals.commits} commits all time, ` +
       `${Object.keys(c.languages).length} languages, ${c.topRepos.length} top repositories`),
@@ -74,12 +74,14 @@ async function load(): Promise<CardData> {
     step("achievement counts", fetchAchievements(token, login), (a) =>
       `${a.publicRepos} public repositories, ${a.commits?.total ?? "no"} public commits checked`),
     step("recently starred", fetchStarred(token, login), (r) => r.map((x) => x.name).join(", ")),
+    step("stars on own repositories", fetchStargazers(token, login), (s) =>
+      s.map((x) => `${x.login} on ${x.repo}`).join(", ")),
     step("followers", fetchFollowers(token, login), (f) =>
       `${f.length} avatars, ${f.filter((x) => !x.avatar).length} failed to download`),
     step("recent activity", fetchActivity(token, login), (a) => `${a.length} items`),
   ]);
   console.log(`Fetched everything in ${secs(started)}`);
-  const data = { ...card, wakatime, habits, sponsorships, achievements, starred, followerList, activity };
+  const data = { ...card, wakatime, habits, sponsorships, achievements, starred, stargazers, followerList, activity };
   if (values.save) {
     writeFileSync(values.save, JSON.stringify(data, null, 2));
     console.log(`Saved data to ${values.save}`);

@@ -4,11 +4,10 @@ This repository draws a profile card from your GitHub activity and saves it as t
 
 The card shows:
 
-- your name, avatar, bio and follower count
 - a contribution heatmap for the last twelve months, with your streaks
 - the hours you usually work (or WakaTime time, if you connect it)
 - your languages, and the repositories with the most commits this year
-- achievements, recently starred repositories and recent activity
+- achievements, repositories you recently starred, the latest stars on your own repositories, and recent activity
 - the people you sponsor, and your followers' avatars
 
 If a section has no data, it is left off the card.
@@ -85,7 +84,7 @@ All settings are in the source code. Change them in your copy and push. The work
 | Languages left out of the language chart (HTML, CSS, Shell and others by default) | `SKIP_LANGUAGES` in `src/stats.ts`                                                                   |
 | The fonts                                                                         | `FILES` in `src/fonts.ts`. Install the matching `@fontsource` package with `pnpm add`.               |
 | How often the card is redrawn                                                     | The `cron` line in `.github/workflows/metrics.yml`                                                   |
-| How many starred repositories or followers are shown                              | The `limit` argument of `fetchStarred` in `src/starred.ts` or `fetchFollowers` in `src/followers.ts` |
+| How many starred repositories, new stars or followers are shown | The `limit` argument of `fetchStarred` or `fetchStargazers` in `src/starred.ts`, or `fetchFollowers` in `src/followers.ts` |
 
 The fonts only include Latin characters. If your name or bio uses another script, the viewer's system font is used for those characters.
 
