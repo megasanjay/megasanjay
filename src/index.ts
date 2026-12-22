@@ -4,6 +4,7 @@
  *   METRICS_TOKEN=... [WAKATIME_USER=...] pnpm render megasanjay
  *   pnpm render --sample data.json      # from saved data, no API calls
  *   pnpm render megasanjay --save data.json
+ *   TOP_REPOS_PERIOD=year pnpm render megasanjay   # "Most commits" over a week (default) or year
  *
  * Outside CI, fetched data is cached in .cache/ for CACHE_HOURS, so re-rendering while
  * working on the layout doesn't hit the APIs again. Pass --fresh to ignore the cache.
@@ -20,7 +21,7 @@ import { fetchStargazers, fetchStarred } from "./starred.ts";
 import { fetchFollowers } from "./followers.ts";
 import { fetchActivity } from "./activity.ts";
 import { render, toSvg, type Theme } from "./render.ts";
-import type { CardData } from "./types.ts";
+import type { CardData, TopReposPeriod } from "./types.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -36,6 +37,12 @@ const { values, positionals } = parseArgs({
 const CACHE_HOURS = 6;
 const CACHE_DIR = ".cache";
 const useCache = !process.env.CI;
+
+const period = (process.env.TOP_REPOS_PERIOD || "week") as TopReposPeriod;
+if (period !== "week" && period !== "year") {
+  console.error(`TOP_REPOS_PERIOD must be "week" or "year", not "${period}"`);
+  process.exit(1);
+}
 
 const started = performance.now();
 const secs = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)}s`;
@@ -119,7 +126,7 @@ const themes: Theme[] = ["light", "dark"];
 
 // Lay out both themes first so the font subsets cover every character drawn.
 console.log("Laying out the card");
-const rendered = themes.map((theme) => [theme, render(data, theme, fonts, now)] as const);
+const rendered = themes.map((theme) => [theme, render(data, theme, fonts, now, period)] as const);
 console.log("Subsetting fonts");
 const fontFaces = await fonts.fontFaces();
 

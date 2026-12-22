@@ -26,6 +26,8 @@ jobs:
           # WakaTime username whose public stats (range "Last 7 days") are shown; defaults to the
           # GitHub username. The section is left out if the stats aren't public or the API fails.
           WAKATIME_USER: ${{ vars.WAKATIME_USER || github.repository_owner }}
+          # Period for "Most commits": week (default) or year.
+          TOP_REPOS_PERIOD: ${{ vars.TOP_REPOS_PERIOD || 'week' }}
         run: pnpm render ${{ github.repository_owner }}
       - name: Commit if changed
         run: |

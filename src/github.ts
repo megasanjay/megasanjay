@@ -1,5 +1,5 @@
 import { graphql } from "@octokit/graphql";
-import type { CardData } from "./types.ts";
+import type { CardData, TopRepo } from "./types.ts";
 
 const LEVELS: Record<string, number> = {
   NONE: 0,
@@ -26,12 +26,15 @@ interface ProfileResponse {
           contributionDays: { date: string; contributionCount: number; contributionLevel: string }[];
         }[];
       };
-      commitContributionsByRepository: {
-        repository: { nameWithOwner: string; isPrivate: boolean };
-        contributions: { totalCount: number };
-      }[];
+      commitContributionsByRepository: RepoCommits[];
     };
+    week: { commitContributionsByRepository: RepoCommits[] };
   };
+}
+
+interface RepoCommits {
+  repository: { nameWithOwner: string; isPrivate: boolean };
+  contributions: { totalCount: number };
 }
 
 interface YearTotals {
@@ -55,11 +58,22 @@ interface ReposResponse {
   };
 }
 
+/** The busiest repositories, never printing the names of private ones. */
+function topRepos(repos: RepoCommits[]): TopRepo[] {
+  return repos
+    .filter((r) => !r.repository.isPrivate)
+    .slice(0, 6)
+    .map((r) => ({ name: r.repository.nameWithOwner, commits: r.contributions.totalCount }));
+}
+
 export async function fetchCard(token: string, login: string): Promise<CardData> {
   const gql = graphql.defaults({ headers: { authorization: `bearer ${token}` } });
 
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 3_600_000);
+
   const { user } = await gql<ProfileResponse>(
-    `query ($login: String!) {
+    `query ($login: String!, $weekAgo: DateTime!, $now: DateTime!) {
       user(login: $login) {
         name login createdAt
         followers { totalCount }
@@ -80,9 +94,15 @@ export async function fetchCard(token: string, login: string): Promise<CardData>
             contributions { totalCount }
           }
         }
+        week: contributionsCollection(from: $weekAgo, to: $now) {
+          commitContributionsByRepository(maxRepositories: 25) {
+            repository { nameWithOwner isPrivate }
+            contributions { totalCount }
+          }
+        }
       }
     }`,
-    { login },
+    { login, weekAgo: weekAgo.toISOString(), now: now.toISOString() },
   );
 
   // contributionsCollection only spans a year per call, so ask for every year at once.
@@ -167,11 +187,8 @@ export async function fetchCard(token: string, login: string): Promise<CardData>
       })),
     ),
     yearTotal: cc.contributionCalendar.totalContributions,
-    // Never print the names of private repositories.
-    topRepos: cc.commitContributionsByRepository
-      .filter((r) => !r.repository.isPrivate)
-      .slice(0, 6)
-      .map((r) => ({ name: r.repository.nameWithOwner, commits: r.contributions.totalCount })),
+    topRepos: topRepos(cc.commitContributionsByRepository),
+    topReposWeek: topRepos(user.week.commitContributionsByRepository),
     languages,
   };
 }

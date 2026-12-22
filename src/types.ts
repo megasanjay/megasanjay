@@ -18,7 +18,10 @@ export interface CardData {
   totals: { commits: number; prs: number; reviews: number; issues: number };
   calendar: Day[];
   yearTotal: number;
-  topRepos: { name: string; commits: number }[];
+  /** Public repositories with the most commits over the last year. */
+  topRepos: TopRepo[];
+  /** The same over the last 7 days. Missing from data saved before this was fetched. */
+  topReposWeek?: TopRepo[];
   /** Bytes of code per language, summed across repositories. */
   languages: Record<string, number>;
   /** Editor time from WakaTime, when a key is configured. */
@@ -35,6 +38,14 @@ export interface CardData {
   followerList?: Follower[] | null;
   /** Latest public activity, newest first. */
   activity?: Activity[] | null;
+}
+
+/** The period "Most commits" covers. */
+export type TopReposPeriod = "week" | "year";
+
+export interface TopRepo {
+  name: string;
+  commits: number;
 }
 
 export interface Activity {

@@ -6,11 +6,13 @@ The card shows:
 
 - a contribution heatmap for the last twelve months, with your streaks
 - the hours you usually work (or WakaTime time, if you connect it)
-- your languages, and the repositories with the most commits this year
+- your languages, and the repositories with the most commits this week (or this year, if you prefer)
 - achievements, repositories you recently starred, the latest stars on your own repositories, and recent activity
 - the people you sponsor, and your followers' avatars
 
 If a section has no data, it is left off the card.
+
+The last line of the card, and a comment inside each SVG, credit the [original project](https://github.com/megasanjay/megasanjay) so anyone who finds your card can make their own. Please leave them in.
 
 ## Requirements
 
@@ -76,16 +78,19 @@ After about a minute, the workflow commits `profile-light.svg` and `profile-dark
 
 ## Customize the card
 
-All settings are in the source code. Change them in your copy and push. The workflow redraws the card.
+Most settings are in the source code. Change them in your copy and push. The workflow redraws the card.
 
 | To change                                                                         | Edit                                                                                                 |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Whether "Most commits" covers the last 7 days or the last year                     | Nothing in the code: add a repository variable named `TOP_REPOS_PERIOD` set to `week` (default) or `year`, then run the workflow |
 | The time zone of the "When the work happens" chart and the "Updated" date         | `TIMEZONE` in `src/habits.ts`                                                                        |
 | The colours for light and dark mode                                               | `PALETTE` in `src/render.ts`                                                                         |
 | Languages left out of the language chart (HTML, CSS, Shell and others by default) | `SKIP_LANGUAGES` in `src/stats.ts`                                                                   |
 | The fonts                                                                         | `FILES` in `src/fonts.ts`. Install the matching `@fontsource` package with `pnpm add`.               |
 | How often the card is redrawn                                                     | The `cron` line in `.github/workflows/metrics.yml`                                                   |
 | How many starred repositories, new stars or followers are shown | The `limit` argument of `fetchStarred` or `fetchStargazers` in `src/starred.ts`, or `fetchFollowers` in `src/followers.ts` |
+
+If you had no public commits in the last 7 days, "Most commits" shows the year instead.
 
 The fonts only include Latin characters. If your name or bio uses another script, the viewer's system font is used for those characters.
 
@@ -99,7 +104,7 @@ pnpm install
 METRICS_TOKEN=ghp_... pnpm render your-username
 ```
 
-This writes `profile-light.svg` and `profile-dark.svg` to the current folder. Open them in a browser to check them. Add `WAKATIME_USER=your-wakatime-username` before the command to include WakaTime.
+This writes `profile-light.svg` and `profile-dark.svg` to the current folder. Open them in a browser to check them. Add `WAKATIME_USER=your-wakatime-username` before the command to include WakaTime, or `TOP_REPOS_PERIOD=year` to show the year's most-committed repositories.
 
 When you run it on your own machine, the fetched data is cached in `.cache/` for 6 hours. Running it again in that time draws the card from the cache without calling the APIs, so you can work on the layout or colours quickly. Add `--fresh` to fetch new data anyway. The cache isn't used in CI.
 
@@ -128,3 +133,7 @@ Other options:
 **The card on your profile doesn't change.** GitHub caches images for a few minutes. Reload the page after a while.
 
 **A section is missing.** Sections are left off when there is no data for them. For example, "Sponsoring" only appears if you sponsor someone. The workflow log shows what each step fetched, and marks a section that returned nothing with `--`.
+
+## Credits
+
+Inspired by [lowlighter/metrics](https://github.com/lowlighter/metrics). The main achievements use the titles and thresholds from its achievements plugin.

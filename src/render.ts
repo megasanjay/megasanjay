@@ -9,12 +9,14 @@ import {
   streaks,
   wakatimeLanguageShares,
 } from "./stats.ts";
-import type { CardData } from "./types.ts";
+import type { CardData, TopReposPeriod } from "./types.ts";
 
 export type Theme = "light" | "dark";
 
 const W = 820;
 const PAD = 36;
+/** The original project, credited in the footer and in a comment in each SVG, so anyone reading a copy can find it. */
+const SOURCE = "https://github.com/megasanjay/megasanjay";
 const INNER = W - PAD * 2;
 /** Two side-by-side columns: languages and top repositories. */
 const GAP = 48;
@@ -82,11 +84,15 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** 785, 7.4k, 12.3k */
 const compact = (n: number) =>
-  n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }).toLowerCase();
+  n
+    .toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 })
+    .toLowerCase();
 
 /** today, yesterday, 4 days ago, 3 weeks ago, 5 months ago */
 function ago(iso: string, now: Date): string {
-  const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000);
+  const days = Math.floor(
+    (now.getTime() - new Date(iso).getTime()) / 86_400_000,
+  );
   if (days < 1) return "today";
   if (days < 2) return "yesterday";
   if (days < 14) return `${days} days ago`;
@@ -123,6 +129,7 @@ export function render(
   theme: Theme,
   fonts: Fonts,
   now: Date,
+  period: TopReposPeriod = "week",
 ): Rendered {
   const t = PALETTE[theme];
   const out: string[] = [];
@@ -182,7 +189,9 @@ export function render(
     y += 6;
     minor.forEach(([n, label], i) => {
       const x = PAD + col * i;
-      out.push(`<circle cx="${x + 3}" cy="${y - 4.5}" r="3" fill="${t.accents[i]}"/>`);
+      out.push(
+        `<circle cx="${x + 3}" cy="${y - 4.5}" r="3" fill="${t.accents[i]}"/>`,
+      );
       const num = fmt(n);
       text(x + 12, y, num, "minor");
       const lx = x + 12 + measure("minor", num) + 6;
@@ -229,9 +238,10 @@ export function render(
     // Two delays on active days: the entrance, then a wave in which each coloured dot swells
     // on its own, a step behind the dot to its left and above it, so it ripples diagonally
     // across the grid every 9s. Empty days only get the entrance.
-    const anim = d.level > 0
-      ? ` class="a-cell a-wave"${delay(200 + wk * 18, 2400 + wk * 18 + dow * 60)}`
-      : ` class="a-cell"${delay(200 + wk * 18)}`;
+    const anim =
+      d.level > 0
+        ? ` class="a-cell a-wave"${delay(200 + wk * 18, 2400 + wk * 18 + dow * 60)}`
+        : ` class="a-cell"${delay(200 + wk * 18)}`;
     out.push(
       `<rect x="${cx}" y="${cy}" width="${cell}" height="${cell}" rx="2" fill="${t.levels[d.level]}"${anim}>` +
         `<title>${d.count} on ${d.date}</title></rect>`,
@@ -350,7 +360,11 @@ export function render(
     "meta",
     "end",
   );
-  text(right, y, "Most commits this year", "heading");
+  // A week without public commits falls back to the year rather than an empty column.
+  const week =
+    period === "week" && data.topReposWeek?.length ? data.topReposWeek : null;
+  const topRepos = week ?? data.topRepos;
+  text(right, y, `Most commits this ${week ? "week" : "year"}`, "heading");
   const top = y + 20;
 
   const colorOf = (name: string) =>
@@ -402,9 +416,9 @@ export function render(
     ly += 22;
   }
 
-  const most = Math.max(1, ...data.topRepos.map((r) => r.commits));
+  const most = Math.max(1, ...topRepos.map((r) => r.commits));
   let ry = top + 8;
-  data.topRepos.forEach((r, i) => {
+  topRepos.forEach((r, i) => {
     const count = fmt(r.commits);
     text(right, ry, fit("row", r.name, cw - measure("num", count) - 16), "row");
     text(right + cw, ry, count, "num", "end");
@@ -412,7 +426,8 @@ export function render(
     out.push(
       `<rect x="${right}" y="${ry + 6}" width="${w.toFixed(1)}" height="2" fill="${t.accents[0]}" fill-opacity="0.7" class="a-repo"` +
         // The entrance, then each bar thickens in turn every 7s.
-        delay(1200 + i * 70, 3600 + i * 120) + "/>",
+        delay(1200 + i * 70, 3600 + i * 120) +
+        "/>",
     );
     ry += 26;
   });
@@ -436,8 +451,12 @@ export function render(
         const lit = p < a.tier;
         const fill = lit ? t.levels[p + 1] : t.levels[0];
         // Lit pips hop in turn like a level meter, each achievement a little after the last.
-        const anim = lit ? ` class="a-pip"${delay(1500 + i * 180 + p * 110)}` : "";
-        out.push(`<rect x="${x + p * 8}" y="${ay - 9}" width="6" height="10" rx="1.5" fill="${fill}"${anim}/>`);
+        const anim = lit
+          ? ` class="a-pip"${delay(1500 + i * 180 + p * 110)}`
+          : "";
+        out.push(
+          `<rect x="${x + p * 8}" y="${ay - 9}" width="6" height="10" rx="1.5" fill="${fill}"${anim}/>`,
+        );
       }
       const tx = x + 42;
       text(tx, ay, a.title, "title");
@@ -469,12 +488,24 @@ export function render(
       y += 26;
       const when = `starred ${ago(r.starredAt, now)}`;
       text(W - PAD, y, when, "meta", "end");
-      text(PAD, y, fit("title", r.name, INNER - measure("meta", when) - 24), "title");
+      text(
+        PAD,
+        y,
+        fit("title", r.name, INNER - measure("meta", when) - 24),
+        "title",
+      );
       // Up to two lines of description, with an ellipsis if there's more.
       const lines = fonts.wrap("body", r.description, STYLES.meta.size, INNER);
       lines.slice(0, 2).forEach((line, i) => {
         y += 19;
-        text(PAD, y, i === 1 && lines.length > 2 ? fit("meta", `${line}\u2026`, INNER) : line, "meta");
+        text(
+          PAD,
+          y,
+          i === 1 && lines.length > 2
+            ? fit("meta", `${line}\u2026`, INNER)
+            : line,
+          "meta",
+        );
       });
       y += 21;
       let sx = PAD;
@@ -484,7 +515,12 @@ export function render(
         );
         sx += 15;
       }
-      const facts = [r.language, r.license, `${compact(r.stars)} stars`, `${compact(r.forks)} forks`]
+      const facts = [
+        r.language,
+        r.license,
+        `${compact(r.stars)} stars`,
+        `${compact(r.forks)} forks`,
+      ]
         .filter(Boolean)
         .join("  \u00b7  ");
       text(sx, y, facts, "num");
@@ -514,7 +550,9 @@ export function render(
           `<image href="${g.avatar}" x="${PAD}" y="${cy - size / 2}" width="${size}" height="${size}" clip-path="url(#${id})"/>`,
         );
       } else {
-        out.push(`<circle cx="${PAD + size / 2}" cy="${cy}" r="${size / 2}" fill="${t.rule}"/>`);
+        out.push(
+          `<circle cx="${PAD + size / 2}" cy="${cy}" r="${size / 2}" fill="${t.rule}"/>`,
+        );
       }
       // "someone  starred  repo", with the repository cut short if the line runs long.
       let x = PAD + size + 10;
@@ -550,16 +588,32 @@ export function render(
       const when = ago(a.at, now);
       text(W - PAD, y, when, "meta", "end");
       const colour = dot[a.kind] ?? t.faint;
-      out.push(`<circle cx="${PAD + 4}" cy="${y - 4.5}" r="4" fill="${colour}"/>`);
+      out.push(
+        `<circle cx="${PAD + 4}" cy="${y - 4.5}" r="4" fill="${colour}"/>`,
+      );
       // The newest item gets the same ring as today's calendar cell, a beat behind it.
       if (i === 0)
         out.push(
           `<circle cx="${PAD + 4}" cy="${y - 4.5}" r="4" fill="none" stroke="${colour}" class="a-pulse"${delay(2800)}/>`,
         );
       const tx = PAD + 18;
-      text(tx, y, fit("title", a.title, W - PAD - tx - measure("meta", when) - 24), "title");
+      text(
+        tx,
+        y,
+        fit("title", a.title, W - PAD - tx - measure("meta", when) - 24),
+        "title",
+      );
       y += 19;
-      text(tx, y, fit("meta", [a.repo, a.detail].filter(Boolean).join("  \u00b7  "), W - PAD - tx), "meta");
+      text(
+        tx,
+        y,
+        fit(
+          "meta",
+          [a.repo, a.detail].filter(Boolean).join("  \u00b7  "),
+          W - PAD - tx,
+        ),
+        "meta",
+      );
       y += 4;
     });
     y += 22;
@@ -634,7 +688,9 @@ export function render(
             `<image href="${f.avatar}" x="${fx.toFixed(1)}" y="${fy}" width="${size}" height="${size}" clip-path="url(#${id})"/></g>`,
         );
       } else {
-        out.push(`<circle cx="${(fx + r).toFixed(1)}" cy="${fy + r}" r="${r}" fill="${t.rule}"/>`);
+        out.push(
+          `<circle cx="${(fx + r).toFixed(1)}" cy="${fy + r}" r="${r}" fill="${t.rule}"/>`,
+        );
       }
     });
     y = top + Math.ceil(shown.length / cols) * (size + 8) + 12;
@@ -655,6 +711,8 @@ export function render(
     timeZone: TIMEZONE,
   });
   text(W - PAD, y, `Updated ${updated}`, "small", "end");
+  y += 18;
+  text(PAD, y, `Make your own with ${SOURCE.replace("https://", "")}`, "small");
 
   return { width: W, height: y + 22, body: out.join("\n") };
 }
@@ -673,6 +731,9 @@ export function toSvg(
     })
     .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}" viewBox="0 0 ${r.width} ${r.height}" role="img" aria-label="${esc(label)}">
+<!-- Profile card generated by ${SOURCE}
+     Want one? Setup guide: ${SOURCE}/blob/main/docs/README.md -->
+<metadata>Generated by ${SOURCE}</metadata>
 <style>
 ${fontFaces}
 ${classes}
