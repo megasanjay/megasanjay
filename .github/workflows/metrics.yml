@@ -5,35 +5,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src/**, package.json, pnpm-lock.yaml, .github/workflows/metrics.yml]
+    paths: [.github/workflows/metrics.yml]
 
 permissions:
   contents: write
 
 jobs:
-  render:
+  card:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      # Installs node and pnpm at the versions pinned in mise.toml.
-      - uses: jdx/mise-action@v2
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - name: Render
-        env:
+      - uses: actions/checkout@v7
+      - uses: megasanjay/metrics@v1
+        with:
           # Personal token with read:user and repo scopes, so private contributions are counted.
-          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          # WakaTime username whose public stats (range "Last 7 days") are shown; defaults to the
-          # GitHub username. The section is left out if the stats aren't public or the API fails.
-          WAKATIME_USER: ${{ vars.WAKATIME_USER || github.repository_owner }}
+          token: ${{ secrets.METRICS_TOKEN }}
+          color: orange
+          timezone: America/Los_Angeles
+          # Public WakaTime stats (range "Last 7 days"); defaults to the GitHub username.
+          wakatime_user: ${{ vars.WAKATIME_USER || github.repository_owner }}
           # Period for "Most commits": week (default) or year.
-          TOP_REPOS_PERIOD: ${{ vars.TOP_REPOS_PERIOD || 'week' }}
-        run: pnpm render ${{ github.repository_owner }}
-      - name: Commit if changed
-        run: |
-          git add profile-light.svg profile-dark.svg
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update profile card [skip ci]"
-          git push
+          top_repos_period: ${{ vars.TOP_REPOS_PERIOD || 'week' }}
