@@ -1,9 +1,4 @@
-node_modules/
 .DS_Store
 *.log
 .env
 .env.*
-# saved API responses (pnpm render --save)
-*.data.json
-# local cache of fetched data (pnpm render, outside CI)
-.cache/
